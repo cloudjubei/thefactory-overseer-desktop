@@ -28,11 +28,11 @@ export default function SupervisorDock({
         {...(drawer.tab ? { initialTab: drawer.tab } : {})}
         {...(drawer.highlightKey ? { highlightKey: drawer.highlightKey } : {})}
         onOpenRun={scopeSupervisor.onOpenRun}
-        onOpenChat={scopeSupervisor.onOpenChat}
         onAnswer={scopeSupervisor.onAnswer}
         onOpenWork={scopeSupervisor.onOpenWork}
         links={scopeSupervisor.links}
-        renderFallbackChip={scopeSupervisor.renderFallbackChip}
+        managerDefaults={scopeSupervisor.managerDefaults}
+        renderModelChip={scopeSupervisor.renderModelChip}
       />
     </ChatSidebarPanel>
   )
