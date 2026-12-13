@@ -5,6 +5,7 @@ import type {
   SupervisorAnswerView,
   SupervisorAskView,
   SupervisorDrawerState,
+  UseScopeManagerDefaults,
   UseSupervisor,
   UseWorkQueue,
   WorkQueueRowView,
@@ -25,9 +26,11 @@ export type UseScopeSupervisor = {
   /** Open the drawer's Queue tab with this entry outlined. */
   openQueue: (entryKey: string) => void
   onOpenRun: (runId: string, scope: WorkScope) => void
-  onOpenChat: () => void
   onAnswer: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
   onOpenWork: (row: WorkQueueRowView) => void
   links: ManagerCardLinks
-  renderFallbackChip: (slot: LaunchModelChipSlot) => ReactNode
+  /** The scope's manager defaults, read only while the drawer is open. */
+  managerDefaults: UseScopeManagerDefaults
+  /** The app's launch model chip, for the defaults' model and fallback. */
+  renderModelChip: (slot: LaunchModelChipSlot) => ReactNode
 }

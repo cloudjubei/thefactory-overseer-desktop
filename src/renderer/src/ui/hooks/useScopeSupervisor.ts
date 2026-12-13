@@ -6,6 +6,7 @@ import {
   processRunPath,
   useOnWsReopen,
   useProjectsGroups,
+  useScopeManagerDefaults,
   useSupervisor,
   useSupervisorDrawer,
   useWorkQueue,
@@ -57,6 +58,7 @@ export function useScopeSupervisor(scope: WorkQueueScope | undefined): UseScopeS
     openQueue: openSupervisorQueue,
     close: closeDrawer,
   } = useSupervisorDrawer(scope)
+  const managerDefaults = useScopeManagerDefaults(drawer.open ? scope : undefined)
   const [chatCollapsed, setChatCollapsed] = useState(true)
 
   const refreshRef = useRef(() => {})
@@ -139,13 +141,9 @@ export function useScopeSupervisor(scope: WorkQueueScope | undefined): UseScopeS
     () => (scopeKey ? supervisorChatContext(JSON.parse(scopeKey) as WorkQueueScope) : undefined),
     [scopeKey],
   )
-  const onOpenChat = useCallback(() => {
-    if (chat) navigateToResource({ kind: 'chat', context: chat })
-  }, [navigateToResource, chat])
-
   const links = useMemo(() => ({ onResourceLink: navigateToResource }), [navigateToResource])
 
-  const renderFallbackChip = useCallback(
+  const renderModelChip = useCallback(
     (slot: LaunchModelChipSlot) => (chat ? renderLaunchModelChip(slot, chat) : null),
     [chat],
   )
@@ -195,10 +193,10 @@ export function useScopeSupervisor(scope: WorkQueueScope | undefined): UseScopeS
     closeDrawer,
     openQueue,
     onOpenRun,
-    onOpenChat,
     onAnswer,
     onOpenWork,
     links,
-    renderFallbackChip,
+    managerDefaults,
+    renderModelChip,
   }
 }
