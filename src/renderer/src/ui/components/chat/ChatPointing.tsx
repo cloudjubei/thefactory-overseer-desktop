@@ -19,6 +19,7 @@ import {
   bridgeMessageName,
   composerNoteChatOpening,
   driverOf,
+  mergeDraftRecordings,
   navCurrentReply,
   nextChatFile,
   openedSentNoteId,
@@ -48,6 +49,7 @@ import {
   type ChatOpenedSentNote,
 } from 'thefactory-ui/headless'
 import type { ChatContext } from 'thefactory-ui/headless/api'
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import {
   AgentPageBand,
   AppPointingBar,
@@ -61,9 +63,14 @@ import {
   type ChatMessageLike,
 } from 'thefactory-ui/web'
 import { getChatContextKey } from '@core/chats/chatKey'
-import { projectHasApp, pointingProjects } from '@core/chats/chatPointing'
-import { IDLE_REMOTE_BROWSER_API } from '@core/chats/chatPointingConstants'
-import type { PointingPage } from '@core/chats/chatPointingTypes'
+import {
+  openHereProject,
+  pointingProjects,
+  projectHasApp,
+  recordedPagesWith,
+  withPagesVisited,
+} from '@core/chats/chatPointing'
+import type { PointingPage, RecordedPages } from '@core/chats/chatPointingTypes'
 import { createAppSnapshotAdapter } from '@services/appSnapshotAdapter'
 import { useReportPagePointing } from '../shell/pagePointing'
 import ChatAttachmentPage, { type ChatAttachmentHandle } from './ChatAttachmentPage'
@@ -75,6 +82,8 @@ export type ChatPointingComposer = {
   onOpenWebsite?: (projectId?: string) => void
   pointingProjects?: readonly AppPointingProject[]
   pointing?: AppPointing
+  /** Why a recording stopped by itself, above the recordings waiting while the bar is away (a phone). */
+  recordingNotice?: string
   agentBand?: ReactNode
   onShowNote?: (id: string) => void
   linkedNoteId?: string | null
@@ -90,6 +99,9 @@ export type ChatPointingProps = {
   /** The composer's notes. */
   notes: AppNote[]
   onChangeNotes: (notes: AppNote[]) => void
+  /** The composer's recordings: a recording of the page beside the chat goes in as one once it stops. */
+  recordings: ChatRecordingRef[]
+  onChangeRecordings: (recordings: ChatRecordingRef[]) => void
   /** The chat's messages: the agent's notes on its replies show on the page. */
   messages: readonly ChatMessageLike[]
   /** The chat, given what its composer shows. */
@@ -177,6 +189,8 @@ export default function ChatPointing({
   agentTurn,
   notes,
   onChangeNotes,
+  recordings,
+  onChangeRecordings,
   messages,
   children,
   appHost,
@@ -202,6 +216,10 @@ export default function ChatPointing({
   const [phoneBarSlot, setPhoneBarSlot] = useState<HTMLDivElement | null>(null)
   const latestNotes = useRef(notes)
   latestNotes.current = notes
+  const latestRecordings = useRef(recordings)
+  latestRecordings.current = recordings
+  const [recordedPages, setRecordedPages] = useState<RecordedPages>(() => new Map())
+  const [openHereUrl, setOpenHereUrl] = useState<string | null>(null)
   const appPage = useRef<HTMLDivElement>(null)
   const { uploadAttachment } = useChats()
 
@@ -230,7 +248,14 @@ export default function ChatPointing({
       const ids = new Set(kept.map((note) => note.id))
       onChangeNotes([...kept, ...added.filter((note) => !ids.has(note.id))])
     },
-    ...(browserProjectId ? {} : { api: IDLE_REMOTE_BROWSER_API }),
+    onRecorded: (stopped) => {
+      setRecordedPages((now) => recordedPagesWith(now, stopped))
+      const next = mergeDraftRecordings(latestRecordings.current, [stopped.ref])
+      if (next.length === latestRecordings.current.length) return
+      latestRecordings.current = next
+      onChangeRecordings(next)
+    },
+    client: 'desktop',
   })
   const shown = shownSession(state)
   const agentDriving = useAgentDriving(agentTurn, messages, agentActivity)
@@ -265,8 +290,9 @@ export default function ChatPointing({
     setOpenedNote(null)
     setOpenPage(null)
     setChatShown(false)
+    const asked = { ...request, attachment: withPagesVisited(request.attachment, recordedPages) }
     setOpenFile((now) => ({
-      ...nextChatFile(now?.chatKey === chatKey ? now : null, request, seq),
+      ...nextChatFile(now?.chatKey === chatKey ? now : null, asked, seq),
       chatKey,
     }))
   }
@@ -277,9 +303,19 @@ export default function ChatPointing({
     const seq = fileSeq.current
     setOpenFile((now) => (now ? { ...pointAtChatFile(now, place, seq), chatKey } : now))
   }
+  const openHere = (url: string): void => {
+    show({ kind: 'website', projectId: openHereProject(context) })
+    setOpenHereUrl(url)
+  }
+  const websiteOpen = open?.kind === 'website'
+  useEffect(() => {
+    if (!openHereUrl || !websiteOpen) return
+    setOpenHereUrl(null)
+    void store.open(openHereUrl)
+  }, [openHereUrl, websiteOpen, store])
   const start = (kind: PointingPage['kind'], chosen?: string): void => {
-    const projectId = chosen ?? context.projectId
-    if (!projectId) return
+    const projectId = chosen ?? context.projectId ?? (kind === 'website' ? '' : undefined)
+    if (projectId === undefined) return
     if (open?.kind === kind && open.projectId === projectId) {
       setChatShown(false)
       return
@@ -307,10 +343,11 @@ export default function ChatPointing({
       adapter: open?.kind === 'website' ? websiteCapture : appCapture,
       upload: uploadAttachment,
     },
+    browser: { state, store },
     onShowPage: (page) => {
       if (open?.kind !== 'website')
         show({ kind: 'website', projectId: browserProjectId ?? page.projectId })
-      return browserProjectId ? store.showPage(page) : undefined
+      return store.showPage(page)
     },
   })
   const fileFull = !!file && file.fullScreen && !phone
@@ -325,9 +362,7 @@ export default function ChatPointing({
 
   const agentSession = agentPageOf(state)
   const agentPage =
-    enabled && browserProjectId && agentSession
-      ? { projectId: browserProjectId, session: agentSession }
-      : null
+    enabled && agentSession ? { projectId: browserProjectId ?? '', session: agentSession } : null
   const watching = open?.kind === 'website' && shown?.sessionId === agentSession?.sessionId
   const agentBand =
     agentPage && !watching ? (
@@ -362,11 +397,10 @@ export default function ChatPointing({
             : {}),
         }
       : {}),
-    ...(choices.length
-      ? { onOpenWebsite: (projectId?: string) => start('website', projectId) }
-      : {}),
+    ...(enabled ? { onOpenWebsite: (projectId?: string) => start('website', projectId) } : {}),
     ...(context.projectId ? {} : { pointingProjects: choices }),
     ...(open && !phone ? { pointing: bar } : {}),
+    ...(open && phone && bar.recording?.notice ? { recordingNotice: bar.recording.notice } : {}),
     ...(fileBeside
       ? {
           agentBand: (
@@ -447,6 +481,7 @@ export default function ChatPointing({
       barSlot={phone ? phoneBarSlot : composerBarSlot}
       onLinkedNote={setFileLinkedNoteId}
       handle={fileHandle}
+      onOpenHere={openHere}
     />
   ) : undefined
 

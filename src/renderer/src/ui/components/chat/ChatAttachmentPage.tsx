@@ -2,6 +2,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } f
 import { createPortal } from 'react-dom'
 import {
   agentAppNoteReplies,
+  chatFileEarlierNotes,
   chatFilePointable,
   useAttachedHtmlFrameHost,
   useAttachmentPointing,
@@ -44,6 +45,8 @@ export type ChatAttachmentPageProps = {
   /** Tells the chat which note row and mark are linked now. */
   onLinkedNote: (id: string | null) => void
   handle: Ref<ChatAttachmentHandle>
+  /** Open here: the file closes and the website its page went to opens in the in-app browser. */
+  onOpenHere?: (url: string) => void
 }
 
 /**
@@ -69,9 +72,11 @@ export default function ChatAttachmentPage({
   barSlot,
   onLinkedNote,
   handle,
+  onOpenHere,
 }: ChatAttachmentPageProps): React.JSX.Element {
   const { frame, host } = useAttachedHtmlFrameHost()
   const agentReplies = useMemo(() => agentAppNoteReplies(messages), [messages])
+  const earlier = useMemo(() => chatFileEarlierNotes(open, messages), [open, messages])
   const [where, setWhere] = useState('')
   const pointable = !!onPointAt && chatFilePointable(open)
   const pointingOn = pointable && open.pointing
@@ -86,6 +91,7 @@ export default function ChatAttachmentPage({
     ...(open.place ? { initialPlace: open.place } : {}),
     ...(frame ? { frame } : {}),
     ...(open.message ? { messageNotes: open.message.notes } : {}),
+    ...(earlier ? { earlier } : {}),
   })
   const { onLinkNote, linkedNoteId } = pointing
   useImperativeHandle(handle, () => ({ onLinkNote }), [onLinkNote])
@@ -105,6 +111,7 @@ export default function ChatAttachmentPage({
       where={where}
       onClose={onStopPointing}
       onBackToFile={host.reload}
+      {...(onOpenHere ? { onOpenHere } : {})}
       compact={phone}
       placement={docked ? 'top' : 'bottom'}
       {...(phone ? { noteCount, onShowChat } : {})}
@@ -128,6 +135,7 @@ export default function ChatAttachmentPage({
         {...(open.message ? { panelNotes: open.message.panelNotes } : {})}
         onWhere={setWhere}
         htmlHost={host}
+        {...(onOpenHere ? { onOpenHere } : {})}
       />
       {!docked && bar && barSlot ? createPortal(bar, barSlot) : null}
     </>

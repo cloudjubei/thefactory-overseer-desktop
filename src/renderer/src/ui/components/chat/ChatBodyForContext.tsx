@@ -745,6 +745,8 @@ export default function ChatBodyForContext({
       }}
       notes={plainComposer ? (composer.appNotes ?? []) : []}
       onChangeNotes={composer.setAppNotes}
+      recordings={composer.recordings}
+      onChangeRecordings={composer.setRecordings}
       messages={chat?.messages ?? []}
       getPreviewUrl={getAttachmentPreviewUrl}
       {...(appHost ? { appHost } : {})}

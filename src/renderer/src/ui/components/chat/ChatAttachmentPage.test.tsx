@@ -57,6 +57,7 @@ vi.mock('thefactory-ui/web', async (importOriginal) => ({
   AttachmentPointingBar: ({
     onClose,
     onBackToFile,
+    onOpenHere,
     compact,
     placement,
     noteCount,
@@ -64,6 +65,7 @@ vi.mock('thefactory-ui/web', async (importOriginal) => ({
   }: {
     onClose: () => void
     onBackToFile?: () => void
+    onOpenHere?: (url: string) => void
     compact?: boolean
     placement?: string
     noteCount?: number
@@ -77,13 +79,16 @@ vi.mock('thefactory-ui/web', async (importOriginal) => ({
     >
       <button onClick={onClose}>Stop</button>
       <button onClick={onBackToFile}>Back to the file</button>
+      {onOpenHere ? (
+        <button onClick={() => onOpenHere('https://acme.dev/signup')}>Open here</button>
+      ) : null}
       {onShowChat ? <button onClick={onShowChat}>Chat · {noteCount}</button> : null}
     </div>
   ),
 }))
 
 const CONTEXT: ChatContext = { type: 'GROUP', groupId: 'g' }
-const HTML = attachmentFileOf('.chat-attachments/g/landing-v2.html') as AttachmentFile
+const HTML = attachmentFileOf('.chat-attachments/g/welcome-v2.html') as AttachmentFile
 const REPLY: ChatMessageLike = {
   role: 'assistant',
   content: 'There',
@@ -106,6 +111,7 @@ function mount({
   barSlot = null as HTMLElement | null,
   pointable = true,
   open = {} as Partial<ChatFileOpen>,
+  onOpenHere = undefined as ((url: string) => void) | undefined,
 } = {}): {
   handle: React.RefObject<ChatAttachmentHandle | null>
   onLinkedNote: ReturnType<typeof vi.fn>
@@ -136,6 +142,7 @@ function mount({
       barSlot={barSlot}
       onLinkedNote={onLinkedNote}
       handle={handle}
+      {...(onOpenHere ? { onOpenHere } : {})}
     />,
   )
   return { handle, onLinkedNote, onPointAt, onStopPointing, onShowChat }
@@ -149,6 +156,33 @@ afterEach(() => {
 })
 
 describe('ChatAttachmentPage', () => {
+  it('opens the website its page went to from the bar and the viewer, where the chat offers it', () => {
+    const onOpenHere = vi.fn()
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    mount({ barSlot: slot, onOpenHere })
+    expect(viewers.at(-1)?.onOpenHere).toBe(onOpenHere)
+    fireEvent.click(screen.getByRole('button', { name: 'Open here' }))
+    expect(onOpenHere).toHaveBeenCalledWith('https://acme.dev/signup')
+    slot.remove()
+  })
+
+  it('offers no Open here where the chat has nowhere to open it', () => {
+    mount()
+    expect(viewers.at(-1)?.onOpenHere).toBeUndefined()
+    expect(screen.queryByRole('button', { name: 'Open here' })).not.toBeInTheDocument()
+  })
+
+  it('shows the notes already sent on the file faded once pointing turned to its own', () => {
+    mount()
+    expect(vi.mocked(useAttachmentPointing).mock.lastCall?.[0].earlier).toBeUndefined()
+    cleanup()
+    mount({ open: { earlier: true } })
+    const earlier = vi.mocked(useAttachmentPointing).mock.lastCall?.[0].earlier
+    expect(earlier?.rows).toHaveLength(1)
+    expect(earlier?.drawn).toHaveLength(1)
+  })
+
   it('points at the file of a group chat, the agent’s notes reply by reply, following its frame', () => {
     mount()
     expect(vi.mocked(useAttachmentPointing).mock.lastCall?.[0]).toMatchObject({

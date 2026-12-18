@@ -15,17 +15,18 @@ import {
   type AttachmentFile,
   type AttachmentPointing,
   type RemoteBrowserAgentActivity,
+  type RemoteBrowserRecordingStopped,
   type UseAttachmentPointingOptions,
   type RemoteBrowserState,
 } from 'thefactory-ui/headless'
 import type { ChatContext } from 'thefactory-ui/headless/api'
+import type { ChatRecordingRef } from 'thefactory-tools/types'
 import {
   AppPointingBar,
   useChatFileViewing,
   type AttachmentViewerProps,
   type ChatMessageLike,
 } from 'thefactory-ui/web'
-import { IDLE_REMOTE_BROWSER_API } from '@core/chats/chatPointingConstants'
 import { PagePointingProvider } from '../shell/PagePointingContext'
 import { usePagePointing } from '../shell/pagePointing'
 import ChatPointing, { type ChatPointingComposer } from './ChatPointing'
@@ -159,6 +160,7 @@ const GROUP: ChatContext = { type: 'GROUP', groupId: 'g' }
 const OVERSEER: ChatContext = { type: 'GENERAL', timestamp: '1' }
 
 const AGENT_PAGE = {
+  scope: 'acme',
   sessionId: 'a',
   url: 'https://acme.dev/pricing',
   title: 'Pricing',
@@ -178,6 +180,18 @@ const PICKING: RemoteBrowserAgentActivity = {
   action: 'picking',
   phase: 'start',
   label: '“Start trial” link',
+}
+
+const STOPPED: RemoteBrowserRecordingStopped = {
+  sessionId: 's',
+  file: 'b.webm',
+  recording: 'b.webm.recording',
+  ref: { clip: 'b.webm', bundle: 'b.webm.recording', streams: ['pages'], ticked: [] },
+  durationSec: 20,
+  pages: [
+    { timeSec: 0, url: 'https://acme.dev/' },
+    { timeSec: 9, url: 'https://acme.dev/cart', title: 'Cart' },
+  ],
 }
 
 const chatMounts = vi.fn()
@@ -228,6 +242,9 @@ function PointingFlag(): React.JSX.Element {
 
 const storeShow = vi.fn()
 const closeAgentPage = vi.fn(async () => undefined)
+const startRecording = vi.fn(async () => undefined)
+const storeOpen = vi.fn(async () => undefined)
+const storeShowPage = vi.fn(async () => undefined)
 
 function setBrowser(
   state: Partial<RemoteBrowserState> = {},
@@ -235,9 +252,13 @@ function setBrowser(
 ): void {
   vi.mocked(useRemoteBrowser).mockReturnValue({
     state: { ...REMOTE_BROWSER_EMPTY_STATE, ...state },
-    store: { show: storeShow, closeAgentPage } as unknown as ReturnType<
-      typeof useRemoteBrowser
-    >['store'],
+    store: {
+      show: storeShow,
+      closeAgentPage,
+      startRecording,
+      open: storeOpen,
+      showPage: storeShowPage,
+    } as unknown as ReturnType<typeof useRemoteBrowser>['store'],
     ...(activity ? { agentActivity: activity } : {}),
   })
 }
@@ -248,6 +269,8 @@ function mount({
   notes = [],
   messages = [ASKED, POINTING],
   onChangeNotes = vi.fn(),
+  recordings = [],
+  onChangeRecordings = vi.fn(),
   appHost,
   agentTurn = { running: true },
 }: {
@@ -257,6 +280,8 @@ function mount({
   notes?: AppNote[]
   messages?: ChatMessageLike[]
   onChangeNotes?: (notes: AppNote[]) => void
+  recordings?: ChatRecordingRef[]
+  onChangeRecordings?: (recordings: ChatRecordingRef[]) => void
   appHost?: { requestOpen: (open: () => void) => void; setOpen: (open: boolean) => void }
 } = {}): ReturnType<typeof render> & { switchTo: (ctx: ChatContext) => void } {
   const ui = (ctx: ChatContext): React.JSX.Element => (
@@ -269,6 +294,8 @@ function mount({
           agentTurn={agentTurn}
           notes={notes}
           onChangeNotes={onChangeNotes}
+          recordings={recordings}
+          onChangeRecordings={onChangeRecordings}
           messages={messages}
           {...(appHost ? { appHost } : {})}
         >
@@ -292,6 +319,8 @@ beforeEach(() => {
   )
   pages.length = 0
   viewers.length = 0
+  storeOpen.mockClear()
+  startRecording.mockClear()
   viewerMounts.mockClear()
   viewingNow = null
   showFileNote.mockClear()
@@ -308,6 +337,69 @@ afterEach(() => {
 })
 
 describe('ChatPointing', () => {
+  it('records as the desktop app and adds each kept recording to the composer’s once', () => {
+    const kept: ChatRecordingRef = {
+      clip: 'a.webm',
+      bundle: 'a.webm.recording',
+      streams: [],
+      ticked: [],
+    }
+    const onChangeRecordings = vi.fn()
+    mount({ recordings: [kept], onChangeRecordings })
+    const options = vi.mocked(useRemoteBrowser).mock.lastCall?.[0]
+    expect(options?.client).toBe('desktop')
+    const ref: ChatRecordingRef = {
+      clip: 'b.webm',
+      bundle: 'b.webm.recording',
+      streams: ['pages'],
+      ticked: [],
+    }
+    act(() => options?.onRecorded?.({ ...STOPPED, ref }))
+    expect(onChangeRecordings).toHaveBeenLastCalledWith([kept, ref])
+    act(() => options?.onRecorded?.({ ...STOPPED, ref: kept }))
+    expect(onChangeRecordings).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives a video recorded here the pages its recording visited', () => {
+    const clip = '.chat-attachments/t/page-recording.webm'
+    mount()
+    act(() =>
+      vi.mocked(useRemoteBrowser).mock.lastCall?.[0].onRecorded?.({
+        ...STOPPED,
+        file: clip,
+        ref: { clip, bundle: `${clip}.recording`, streams: ['pages'], ticked: [] },
+      }),
+    )
+    act(() => viewingNow?.onOpen(attachmentFileOf(clip) as AttachmentFile))
+    expect(lastFilePointing()?.attachment.pagesVisited).toEqual(STOPPED.pages)
+    fireEvent.click(screen.getByRole('button', { name: `Open ${PDF.title} full screen` }))
+    expect(lastFilePointing()?.attachment.pagesVisited).toBeUndefined()
+  })
+
+  it('opens the website a file’s page went to in the in-app browser, closing the file', async () => {
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: `Tile: point at ${PDF.title}` }))
+    await act(async () => lastViewer()?.onOpenHere?.('https://acme.dev/signup'))
+    expect(screen.queryByRole('region', { name: /Viewer of/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Website page' })).toBeInTheDocument()
+    expect(useRemoteBrowser).toHaveBeenLastCalledWith(
+      expect.objectContaining({ projectId: 'acme', visible: true }),
+    )
+    expect(storeOpen).toHaveBeenCalledTimes(1)
+    expect(storeOpen).toHaveBeenCalledWith('https://acme.dev/signup')
+  })
+
+  it('opens the website among a group chat’s own pages when it has no project, never its first', async () => {
+    mount({ context: GROUP })
+    fireEvent.click(screen.getByRole('button', { name: `Tile: point at ${PDF.title}` }))
+    await act(async () => lastViewer()?.onOpenHere?.('https://acme.dev/signup'))
+    expect(screen.getByRole('region', { name: 'Website page' })).toBeInTheDocument()
+    const options = vi.mocked(useRemoteBrowser).mock.lastCall?.[0]
+    expect(options).toMatchObject({ projectId: '', visible: true })
+    expect(options).not.toHaveProperty('api')
+    expect(storeOpen).toHaveBeenCalledWith('https://acme.dev/signup')
+  })
+
   it('offers the project’s app and a website in a project chat', () => {
     mount()
     expect(screen.getByRole('button', { name: 'Point at Acme app' })).toBeVisible()
@@ -317,13 +409,37 @@ describe('ChatPointing', () => {
     )
   })
 
-  it('offers nothing where the chat cannot point, and lists no browser routes for it', () => {
+  it('offers nothing where the chat cannot point', () => {
     mount({ enabled: false, context: GROUP })
     expect(screen.queryByRole('button', { name: /Point at/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Open a website' })).not.toBeInTheDocument()
-    expect(useRemoteBrowser).toHaveBeenCalledWith(
-      expect.objectContaining({ projectId: '', api: IDLE_REMOTE_BROWSER_API }),
-    )
+  })
+
+  it('opens a website among a group chat’s own pages with no project chosen, never its first', () => {
+    mount({ context: GROUP })
+    act(() => latest.onOpenWebsite?.())
+    expect(screen.getByRole('region', { name: 'Website page' })).toBeInTheDocument()
+    const options = vi.mocked(useRemoteBrowser).mock.lastCall?.[0]
+    expect(options).toMatchObject({ projectId: '', context: GROUP, visible: true })
+    expect(options).not.toHaveProperty('api')
+  })
+
+  it('shows the agent’s page of a group chat with no project chosen as a band', () => {
+    setBrowser({ sessions: [{ ...AGENT_PAGE, scope: 'group:g' }] }, PICKING)
+    mount({ context: GROUP })
+    expect(screen.getByRole('region', { name: 'Agent is using a page' })).toBeInTheDocument()
+  })
+
+  it('offers Record on the composer’s bar beside a wide website page', () => {
+    setBrowser({
+      sessions: [{ ...AGENT_PAGE, sessionId: 's', holder: { kind: 'person' as const } }],
+      shownId: 's',
+    })
+    mount()
+    fireEvent.click(screen.getByRole('button', { name: 'Open a website' }))
+    expect(latest.pointing?.recording?.onRecord).toEqual(expect.any(Function))
+    fireEvent.click(screen.getByRole('button', { name: 'Record' }))
+    expect(startRecording).toHaveBeenCalled()
   })
 
   it('opens the app beside the chat with the bar above the composer, folding the shell', () => {
@@ -378,6 +494,7 @@ describe('ChatPointing', () => {
     setBrowser({
       sessions: [
         {
+          scope: 'acme',
           sessionId: 's',
           url: 'https://acme.dev/',
           title: 'Acme',
@@ -593,15 +710,14 @@ describe('ChatPointing', () => {
 
   it('opens the agent’s page through its project in a chat with none chosen', async () => {
     mount({ context: OVERSEER })
+    const page = { projectId: 'tools', sessionId: 'agent-1' }
     await act(async () => {
-      await vi.mocked(useAppPointing).mock.lastCall?.[0].onShowPage?.({
-        projectId: 'tools',
-        sessionId: 'agent-1',
-      })
+      await vi.mocked(useAppPointing).mock.lastCall?.[0].onShowPage?.(page)
     })
     expect(useRemoteBrowser).toHaveBeenLastCalledWith(
       expect.objectContaining({ projectId: 'tools' }),
     )
+    expect(storeShowPage).toHaveBeenCalledWith(page)
   })
 
   it('keeps the page closed for a note made on Overseer itself', () => {
@@ -945,6 +1061,28 @@ describe('ChatPointing', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Point at Acme app' }))
       expect(screen.getByTestId('page-over-chat')).not.toHaveClass('invisible')
       expect(chatMounts).toHaveBeenCalledTimes(1)
+    })
+
+    it('offers Record on the bar under a website page, and says when a recording stopped at its cap', () => {
+      const person = { ...AGENT_PAGE, sessionId: 's', holder: { kind: 'person' as const } }
+      setBrowser({ sessions: [person], shownId: 's' })
+      const { unmount } = mount()
+      fireEvent.click(screen.getByRole('button', { name: 'Open a website' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Record' }))
+      expect(startRecording).toHaveBeenCalled()
+      expect(screen.queryByText(/Stopped at/)).toBeNull()
+      unmount()
+      setBrowser({
+        sessions: [person],
+        shownId: 's',
+        recording: { phase: 'idle', sessionId: null, startedAtMs: null, maxSec: 600, capped: true },
+      })
+      mount()
+      fireEvent.click(screen.getByRole('button', { name: 'Open a website' }))
+      expect(
+        screen.getByText('Stopped at 10:00, the longest a recording runs.'),
+      ).toBeInTheDocument()
+      expect(latest.recordingNotice).toBe('Stopped at 10:00, the longest a recording runs.')
     })
 
     it('shows the page again for a row’s Show on page', () => {
