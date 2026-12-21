@@ -6,6 +6,7 @@ import type {
   SupervisorAskView,
   SupervisorDrawerState,
   UseScopeManagerDefaults,
+  UseScopeMemory,
   UseSupervisor,
   UseWorkQueue,
   WorkQueueRowView,
@@ -31,6 +32,8 @@ export type UseScopeSupervisor = {
   links: ManagerCardLinks
   /** The scope's manager defaults, read only while the drawer is open. */
   managerDefaults: UseScopeManagerDefaults
+  /** The scope's memory, on the drawer's Memory tab; read only while the drawer is open. */
+  memory: UseScopeMemory
   /** The app's launch model chip, for the defaults' model and fallback. */
   renderModelChip: (slot: LaunchModelChipSlot) => ReactNode
 }

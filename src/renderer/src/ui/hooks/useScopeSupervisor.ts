@@ -7,6 +7,7 @@ import {
   useOnWsReopen,
   useProjectsGroups,
   useScopeManagerDefaults,
+  useScopeMemory,
   useSupervisor,
   useSupervisorDrawer,
   useWorkQueue,
@@ -59,6 +60,7 @@ export function useScopeSupervisor(scope: WorkQueueScope | undefined): UseScopeS
     close: closeDrawer,
   } = useSupervisorDrawer(scope)
   const managerDefaults = useScopeManagerDefaults(drawer.open ? scope : undefined)
+  const memory = useScopeMemory(drawer.open ? scope : undefined)
   const [chatCollapsed, setChatCollapsed] = useState(true)
 
   const refreshRef = useRef(() => {})
@@ -197,6 +199,7 @@ export function useScopeSupervisor(scope: WorkQueueScope | undefined): UseScopeS
     onOpenWork,
     links,
     managerDefaults,
+    memory,
     renderModelChip,
   }
 }
