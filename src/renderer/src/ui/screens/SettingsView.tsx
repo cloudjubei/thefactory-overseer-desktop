@@ -246,7 +246,7 @@ export default function SettingsView({ scope }: { scope: SettingsScope }): React
               <StorageUsageSettings />
             </div>
           )}
-          {activeCategory === 'usage' && <UsageSettings />}
+          {activeCategory === 'usage' && <UsageSettings onOpenClis={() => onSelect('llms')} />}
           {activeCategory === 'cross-project' &&
             (scope.kind === 'global' ? <GlobalCrossProjectSettings /> : <CrossProjectSettings />)}
           {activeCategory === 'rules' && <SavedRulesSettings onOpenChat={openChat} />}
