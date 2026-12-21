@@ -32,6 +32,7 @@ export default function SupervisorDock({
         onOpenWork={scopeSupervisor.onOpenWork}
         links={scopeSupervisor.links}
         managerDefaults={scopeSupervisor.managerDefaults}
+        memory={scopeSupervisor.memory}
         renderModelChip={scopeSupervisor.renderModelChip}
       />
     </ChatSidebarPanel>
