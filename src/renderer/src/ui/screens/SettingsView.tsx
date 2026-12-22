@@ -28,11 +28,13 @@ import {
   GroupSlackSettings,
   GroupTicketSettings,
   GroupTicketTabsSettings,
+  MachineToolsSettings,
   McpServerSettings,
   ProjectCheckHostConsentSettings,
   ProjectDeviceSettings,
   ProjectServeSettings,
   ProjectTicketSettings,
+  SignOffEvidenceSettings,
   SignOffOutputSettings,
   ToolsRemoteSettings,
 } from 'thefactory-ui/web'
@@ -52,6 +54,7 @@ import {
   IconShield,
   IconVideo,
   IconWorkflow,
+  IconWrench,
 } from 'thefactory-ui/web/icons'
 
 import DeveloperSettings from '@ui/components/settings/DeveloperSettings'
@@ -83,6 +86,12 @@ const CATEGORIES = [
     label: 'Cross-project',
     icon: <IconList className="h-4 w-4" />,
     accent: 'blue',
+  },
+  {
+    id: 'machine-tools',
+    label: 'Tools',
+    icon: <IconWrench className="h-4 w-4" />,
+    accent: 'teal',
   },
   {
     id: 'rules',
@@ -149,7 +158,7 @@ const SCOPE_CATEGORIES = {
 // The blueprint library edits the active project's definitions; keep it in scoped Settings.
 const GLOBAL_CATEGORIES = [
   LLM_CATEGORY,
-  ...CATEGORIES.filter(({ id }) => id !== 'llms' && id !== 'processes'),
+  ...CATEGORIES.filter(({ id }) => id !== 'llms' && id !== 'processes' && id !== 'machine-tools'),
 ]
 type CategoryId = (typeof CATEGORIES)[number]['id'] | 'project' | 'group'
 
@@ -227,6 +236,7 @@ export default function SettingsView({ scope }: { scope: SettingsScope }): React
               <ProjectCheckHostConsentSettings projectId={scope.projectId} />
               <McpServerSettings owner={{ kind: 'project', projectId: scope.projectId }} />
               <SignOffOutputSettings owner={{ kind: 'project', projectId: scope.projectId }} />
+              <SignOffEvidenceSettings owner={{ kind: 'project', projectId: scope.projectId }} />
               <DeliverySettings owner={{ kind: 'project', projectId: scope.projectId }} />
               <AgentTypeSettings owner={{ kind: 'project', projectId: scope.projectId }} />
               <CapabilitySettings owner={{ kind: 'project', projectId: scope.projectId }} />
@@ -244,6 +254,7 @@ export default function SettingsView({ scope }: { scope: SettingsScope }): React
               <GroupTicketTabsSettings groupId={scope.groupId} />
               <McpServerSettings owner={{ kind: 'group', groupId: scope.groupId }} />
               <SignOffOutputSettings owner={{ kind: 'group', groupId: scope.groupId }} />
+              <SignOffEvidenceSettings owner={{ kind: 'group', groupId: scope.groupId }} />
               <DeliverySettings owner={{ kind: 'group', groupId: scope.groupId }} />
               <AgentTypeSettings owner={{ kind: 'group', groupId: scope.groupId }} />
               <CapabilitySettings owner={{ kind: 'group', groupId: scope.groupId }} />
@@ -267,6 +278,9 @@ export default function SettingsView({ scope }: { scope: SettingsScope }): React
           )}
           {activeCategory === 'cross-project' &&
             (scope.kind === 'global' ? <GlobalCrossProjectSettings /> : <CrossProjectSettings />)}
+          {activeCategory === 'machine-tools' && scope.kind !== 'global' && (
+            <MachineToolsSettings owner={scope} />
+          )}
           {activeCategory === 'rules' && <SavedRulesSettings onOpenChat={openChat} />}
           {activeCategory === 'github' && <GitCredentialsSettings />}
           {activeCategory === 'connections' && <ProviderConnectionsSettings />}
