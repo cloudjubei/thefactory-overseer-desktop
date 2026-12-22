@@ -12,7 +12,7 @@ import {
   IconRocket,
 } from 'thefactory-ui/web/icons'
 import { LLMConfigForm, type LLMConfigFormHandle } from 'thefactory-ui/web'
-import { CliConfigForm, CliAddCredentialForm } from 'thefactory-ui/web'
+import { ApiKeyProviderBillingLine, CliConfigForm, CliAddCredentialForm } from 'thefactory-ui/web'
 import PricingPanel from './PricingPanel'
 
 type ModalRoute =
@@ -61,7 +61,11 @@ function SectionHeader({
   )
 }
 
-export default function LLMSettings(): React.JSX.Element {
+export default function LLMSettings({
+  onOpenProviderBilling,
+}: {
+  onOpenProviderBilling?: () => void
+}): React.JSX.Element {
   const {
     isLoaded,
     loadError,
@@ -123,6 +127,10 @@ export default function LLMSettings(): React.JSX.Element {
                         <div className="text-sm text-(--text-secondary) truncate">
                           {cfg.provider} · {cfg.model || '—'}
                         </div>
+                        <ApiKeyProviderBillingLine
+                          credentialId={cfg.id}
+                          onOpen={onOpenProviderBilling}
+                        />
                       </div>
                       <div className="flex flex-col gap-2 shrink-0 md:flex-row md:items-center">
                         <div className="flex items-center gap-2">
@@ -208,7 +216,7 @@ export default function LLMSettings(): React.JSX.Element {
         />
         {cliOpen && (
           <div className="px-4 py-4">
-            <CliConfigForm />
+            <CliConfigForm onOpenProviderBilling={onOpenProviderBilling} />
           </div>
         )}
 

@@ -14,7 +14,12 @@ import { VideoSettings } from 'thefactory-ui/web'
 import { DatabaseSettings } from 'thefactory-ui/web'
 import { ProviderConnectionsSettings } from 'thefactory-ui/web'
 import { ProcessesView } from 'thefactory-ui/web'
-import { PROCESS_LINK_PARAM, TOOLS_REMOTE_SECTION_ID } from 'thefactory-ui/headless'
+import {
+  PROCESS_LINK_PARAM,
+  TOOLS_REMOTE_SECTION_ID,
+  USAGE_AT_PARAM,
+  USAGE_AT_PROVIDER_BILLING,
+} from 'thefactory-ui/headless'
 import {
   AgentTypeSettings,
   CapabilitySettings,
@@ -175,6 +180,14 @@ export default function SettingsView({ scope }: { scope: SettingsScope }): React
     if (!isCategory(next) || next === activeCategory) return
     const params = new URLSearchParams(searchParams)
     params.set('tab', next)
+    params.delete(USAGE_AT_PARAM)
+    setSearchParams(params, { replace: true })
+  }
+
+  const openProviderBilling = (): void => {
+    const params = new URLSearchParams(searchParams)
+    params.set('tab', 'usage')
+    params.set(USAGE_AT_PARAM, USAGE_AT_PROVIDER_BILLING)
     setSearchParams(params, { replace: true })
   }
 
@@ -192,7 +205,7 @@ export default function SettingsView({ scope }: { scope: SettingsScope }): React
           category applies its own padding when it actually wants it. */}
       {activeCategory === 'llms' ? (
         <div className="h-full w-full min-h-0 overflow-hidden">
-          <LLMSettings />
+          <LLMSettings onOpenProviderBilling={openProviderBilling} />
         </div>
       ) : activeCategory === 'developer' ? (
         <div className="h-full w-full min-h-0 overflow-hidden">
@@ -246,7 +259,12 @@ export default function SettingsView({ scope }: { scope: SettingsScope }): React
               <StorageUsageSettings />
             </div>
           )}
-          {activeCategory === 'usage' && <UsageSettings onOpenClis={() => onSelect('llms')} />}
+          {activeCategory === 'usage' && (
+            <UsageSettings
+              onOpenClis={() => onSelect('llms')}
+              openAtProviderBilling={searchParams.get(USAGE_AT_PARAM) === USAGE_AT_PROVIDER_BILLING}
+            />
+          )}
           {activeCategory === 'cross-project' &&
             (scope.kind === 'global' ? <GlobalCrossProjectSettings /> : <CrossProjectSettings />)}
           {activeCategory === 'rules' && <SavedRulesSettings onOpenChat={openChat} />}
