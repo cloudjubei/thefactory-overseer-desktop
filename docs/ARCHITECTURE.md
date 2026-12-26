@@ -55,7 +55,7 @@ UI conventions live in [thefactory-ui/docs/ARCHITECTURE.md § Consumer-facing UI
 A thin Electron shell. Responsibilities:
 
 - **Window chrome.** Creates the `BrowserWindow`, handles `ready-to-show`, the unresponsive-window dialog, and the `window-all-closed` / `activate` lifecycle.
-- **External URL bridge.** `setWindowOpenHandler` routes `target="_blank"` / `shell.openExternal` requests out to the OS browser.
+- **External URL bridge.** `setWindowOpenHandler` ([`externalLinkHandler`](../src/main/externalLinks.ts)) opens `target="_blank"` / `window.open` addresses in the default browser or mail app — `http:`, `https:` and `mailto:` only; any other scheme opens nothing, and a refused open is logged. The app never opens a window for one.
 - **Auth IPC.** [`registerAuthIpc`](../src/main/registerAuthIpc.ts) exposes `auth:get|set|clear` against an [`authStore`](../src/main/authStore.ts) backed by Electron's `safeStorage`. The store keeps `{ baseUrl, token }` in `<userData>/auth.bin` (token encrypted; falls back to plaintext only when `safeStorage` is unavailable, which happens on Linux without keyring).
 
 That's the whole surface. No data services, no file watchers, no embedded Node runtime, no project / story / chat / git logic — those all live in `thefactory-backend`.

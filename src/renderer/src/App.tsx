@@ -51,6 +51,7 @@ import DisconnectedBanner from '@ui/components/shell/DisconnectedBanner'
 import EventNotifier from '@ui/components/shell/EventNotifier'
 import DeepLinkOpener from '@ui/components/shell/DeepLinkOpener'
 import { ScreenErrorBoundary } from 'thefactory-ui/web'
+import SignedInToasts from '@ui/components/shell/SignedInToasts'
 import Sidebar from '@ui/components/shell/Sidebar'
 import ReportIssueFrameConnected, {
   ReportIssueCommandMenu,
@@ -494,6 +495,7 @@ export default function App(): React.JSX.Element {
         <CodeBlockThemeBridge>
           <ShortcutsProviderConnected>
             <AuthProvider>
+              <SignedInToasts />
               <ApiProvider>
                 <div className="flex flex-col h-full w-full overflow-hidden">
                   <div className="flex flex-1 min-h-0 overflow-hidden">

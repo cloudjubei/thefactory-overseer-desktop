@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
 import type { WorkScope } from 'thefactory-tools/types'
 import type {
+  AnswerSupervisorAsk,
+  CauseMissedRun,
   LaunchModelChipSlot,
-  SupervisorAnswerView,
-  SupervisorAskView,
   SupervisorDrawerState,
   UseScopeManagerDefaults,
   UseScopeMemory,
@@ -27,7 +27,9 @@ export type UseScopeSupervisor = {
   /** Open the drawer's Queue tab with this entry outlined. */
   openQueue: (entryKey: string) => void
   onOpenRun: (runId: string, scope: WorkScope) => void
-  onAnswer: (ask: SupervisorAskView, answer: SupervisorAnswerView) => void
+  onAnswer: AnswerSupervisorAsk
+  /** Say which run did not take an answer given to several, once the drawer cannot. */
+  onMissed: (run: CauseMissedRun) => void
   onOpenWork: (row: WorkQueueRowView) => void
   links: ManagerCardLinks
   /** The scope's manager defaults, read only while the drawer is open. */

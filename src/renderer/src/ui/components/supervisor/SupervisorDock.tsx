@@ -29,6 +29,7 @@ export default function SupervisorDock({
         {...(drawer.highlightKey ? { highlightKey: drawer.highlightKey } : {})}
         onOpenRun={scopeSupervisor.onOpenRun}
         onAnswer={scopeSupervisor.onAnswer}
+        onMissed={scopeSupervisor.onMissed}
         onOpenWork={scopeSupervisor.onOpenWork}
         links={scopeSupervisor.links}
         managerDefaults={scopeSupervisor.managerDefaults}

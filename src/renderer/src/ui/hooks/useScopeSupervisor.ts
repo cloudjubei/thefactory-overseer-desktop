@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { WorkQueueScope, WorkScope } from 'thefactory-tools/types'
 import {
+  causeMissedToast,
   extractErrorMessage,
   processRunPath,
   useOnWsReopen,
@@ -11,9 +12,9 @@ import {
   useSupervisor,
   useSupervisorDrawer,
   useWorkQueue,
+  type AnswerSupervisorAsk,
+  type CauseMissedRun,
   type LaunchModelChipSlot,
-  type SupervisorAnswerView,
-  type SupervisorAskView,
   type WorkQueueRowView,
 } from 'thefactory-ui/headless'
 import { resumeProcessRun, useApi } from 'thefactory-ui/headless/api'
@@ -38,7 +39,9 @@ import type { UseScopeSupervisor } from './useScopeSupervisorTypes'
  * drawer's state and what its rows and asks open. The drawer takes the docked
  * chat's place: opening one closes the other, and it closes once the scope
  * changes. An answer goes to the stopped run's resume route; its
- * ask leaves at once and comes back with a toast when refused.
+ * ask leaves at once and comes back with a toast when refused. One given to
+ * several runs says which of them did not take it on its card, or in a toast
+ * once the drawer cannot.
  */
 export function useScopeSupervisor(scope: WorkQueueScope | undefined): UseScopeSupervisor {
   const navigate = useNavigate()
@@ -150,34 +153,39 @@ export function useScopeSupervisor(scope: WorkQueueScope | undefined): UseScopeS
     [chat],
   )
 
-  const onAnswer = useCallback(
-    (ask: SupervisorAskView, answer: SupervisorAnswerView) => {
+  const onAnswer = useCallback<AnswerSupervisorAsk>(
+    (ask, answer, given) => {
       const resume = supervisorResume(ask, answer)
-      if (!resume) {
-        onOpenRun(ask.runId, ask.scope)
-        return
-      }
+      if (!resume) return onOpenRun(ask.runId, ask.scope)
       setAnswered((prev) => new Set(prev).add(ask.key))
-      resumeProcessRun({
+      return resumeProcessRun({
         path: { runId: ask.runId },
         body: { ...resume, decidedVia: client },
         throwOnError: true,
-      })
-        .then(() => refreshRef.current())
-        .catch((err: unknown) => {
+      }).then(
+        () => refreshRef.current(),
+        (err: unknown) => {
           setAnswered((prev) => {
             const next = new Set(prev)
             next.delete(ask.key)
             return next
           })
-          toast({
-            title: SCOPE_WORK_COPY.answerFailed,
-            description: extractErrorMessage(err, SCOPE_WORK_COPY.answerFailed),
-            variant: 'error',
-          })
-        })
+          if (!given?.together) {
+            toast({
+              title: SCOPE_WORK_COPY.answerFailed,
+              description: extractErrorMessage(err, SCOPE_WORK_COPY.answerFailed),
+              variant: 'error',
+            })
+          }
+          throw err
+        },
+      )
     },
     [client, onOpenRun, toast],
+  )
+  const onMissed = useCallback(
+    (run: CauseMissedRun) => toast(causeMissedToast(run, onOpenRun)),
+    [toast, onOpenRun],
   )
 
   const shownSupervisor = useMemo(() => {
@@ -196,6 +204,7 @@ export function useScopeSupervisor(scope: WorkQueueScope | undefined): UseScopeS
     openQueue,
     onOpenRun,
     onAnswer,
+    onMissed,
     onOpenWork,
     links,
     managerDefaults,

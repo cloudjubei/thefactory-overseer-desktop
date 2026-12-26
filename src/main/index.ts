@@ -16,6 +16,7 @@ import { registerAppSnapshotIpc } from './registerAppSnapshotIpc'
 import { registerSystemDictationIpc } from './registerSystemDictationIpc'
 import { registerWindowCaptureIpc } from './registerWindowCaptureIpc'
 import { allowsMediaPermission } from './windowCapture'
+import { externalLinkHandler } from './externalLinks'
 import { isStrayFileNavigation } from './navigationGuard'
 import { MAIN_WINDOW_FRAMES } from './mainWindowConstants'
 import { registerDeepLinks } from './registerDeepLinks'
@@ -79,10 +80,12 @@ async function createWindow(): Promise<void> {
     }
   })
 
-  mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
-    return { action: 'deny' }
-  })
+  mainWindow.webContents.setWindowOpenHandler(
+    externalLinkHandler({
+      open: (address) => shell.openExternal(address),
+      warn: (message, error) => console.warn(message, error),
+    }),
+  )
 
   mainWindow.webContents.on('will-prevent-unload', (event) => {
     const response = dialog.showMessageBoxSync(mainWindow, {
